@@ -53,7 +53,7 @@ select{flex:1;min-width:0}
   <button id="del" title="Delete">🗑</button>
   <button id="run">▶ Run</button>
  </div>
- <div id="tools"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="fnd">🔍 Find</button><button id="imp">⬆ Import</button><button id="exp">⬇ Export</button><input id="fileinp" type="file" multiple hidden></div>
+ <div id="tools"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="fnd">🔍 Find</button><button id="imp">⬆ Import</button><button id="pk">📦 Packages</button><button id="exp">⬇ Export</button><input id="fileinp" type="file" multiple hidden></div>
  <div id="findrow"><input id="fq" placeholder="Find" autocapitalize="off"><input id="fr" placeholder="Replace" autocapitalize="off"><button id="fnx">Next</button><button id="frp">Replace</button><button id="fal">All</button></div>
  <div id="newrow"><input id="nn" placeholder="main.py / app.js / test.cpp" autocapitalize="off" autocomplete="off"><button id="mk">Create</button></div>
  <div id="edw"><pre id="ln" aria-hidden="true"></pre><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
@@ -151,7 +151,7 @@ function startWorker(){
  W.onmessage=async e=>{if(me!==W)return;const m=e.data;
   if(m.t==='ready')readyRes();
   else if(m.t==='fail'){w('Python failed to load: '+m.s+'\nCheck your internet connection for the first run.\n','e');W=null;setRun(false)}
-  else if(m.t==='out')w(m.s,m.e?'e':'');
+  else if(m.t==='out')w(m.s,m.e?'e':m.i?'i':'');
   else if(m.t==='img'){const i=document.createElement('img');i.src='data:image/png;base64,'+m.d;log.appendChild(i);con.scrollTop=con.scrollHeight}
   else if(m.t==='file'){const k=files.findIndex(f=>f.n===m.n);if(k>=0)files[k].c=m.c;else files.push({n:m.n,c:m.c});if(k===cur)ed.value=m.c;list();save()}
   else if(m.t==='input'){const v=await ask(m.p);if(!ctrl)return;const enc=new TextEncoder().encode(v).slice(0,65000);bytes.set(enc);ctrl[1]=enc.length;Atomics.store(ctrl,0,1);Atomics.notify(ctrl,0)}
@@ -176,6 +176,12 @@ $('fal').onclick=()=>{const q=$('fq').value;if(!q)return;ed.focus();ed.select();
 $('imp').onclick=()=>$('fileinp').click();
 $('fileinp').onchange=async e=>{for(const f of e.target.files){files.push({n:f.name,c:await f.text()});cur=files.length-1}e.target.value='';list();save()};
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ed.value],{type:'text/plain'}));a.download=files[cur].n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('pk').onclick=async()=>{
+ if(running)return;con.classList.add('big');$('clr').onclick();
+ w('Type package names separated by spaces (e.g. numpy pandas requests), or "common" to download the popular scientific set for offline use (about 100+ MB).\n','i');
+ const v=(await ask('pip install ')).trim();if(!v)return;
+ const names=v==='common'?['numpy','pandas','matplotlib','scipy','scikit-learn','sympy','pillow','requests']:v.split(/\s+/);
+ if(!W)startWorker();setRun(true);await ready;if(!W)return;W.postMessage({t:'pip',names})};
 startWorker();
 list();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem('coi')){sessionStorage.setItem('coi','1');location.reload()}}).catch(()=>{});

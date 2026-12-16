@@ -25,6 +25,18 @@ def _run(code,name):
     except BaseException as ex:
         tb=ex.__traceback__.tb_next
         sys.stderr.write('Traceback (most recent call last):\\n'+''.join(traceback.format_list(traceback.extract_tb(tb)))+''.join(traceback.format_exception_only(type(ex),ex)))
+def _missing(code):
+    import importlib,importlib.util
+    from pyodide.code import find_imports
+    importlib.invalidate_caches()
+    try: names=find_imports(code)
+    except Exception: return []
+    r=[]
+    for n in names:
+        try:
+            if importlib.util.find_spec(n) is None: r.append(n)
+        except Exception: pass
+    return r
 def _figs():
     out=[]
     if 'matplotlib.pyplot' in sys.modules:
@@ -34,6 +46,26 @@ def _figs():
         plt.close('all')
     return out
 `;
+
+const ALIAS={bs4:'beautifulsoup4',yaml:'pyyaml',dateutil:'python-dateutil',PIL:'pillow',cv2:'opencv-python',sklearn:'scikit-learn',skimage:'scikit-image',Crypto:'pycryptodome'};
+const NOWEB=new Set(['tkinter','turtle','pygame','curses','readline','msvcrt','winreg','_tkinter','kivy','PyQt5','PyQt6','PySide2','PySide6','wx','gi']);
+const cb={messageCallback:s=>post('out',{s:s+'\n',i:1}),errorCallback:s=>post('out',{s:s+'\n',e:1})};
+async function pipInstall(names){
+ await py.loadPackage('micropip',cb);const mp=py.pyimport('micropip');
+ for(const n of names){
+  try{post('out',{s:'Installing '+n+'...\n',i:1});await mp.install(n);post('out',{s:'Installed '+n+'\n',i:1})}
+  catch(x){post('out',{s:"Could not install '"+n+"': "+String(x.message||x).split('\n').filter(Boolean).pop()+"\n",e:1})}
+ }
+}
+async function autoLibs(code){
+ let miss=py.globals.get('_missing')(code).toJs();if(!miss.length)return;
+ try{await py.loadPackagesFromImports(code,cb)}catch(x){}
+ miss=py.globals.get('_missing')(code).toJs();
+ const bad=miss.filter(n=>NOWEB.has(n));
+ bad.forEach(n=>post('out',{s:"'"+n+"' is not available in the browser (it needs a window or system access).\n",e:1}));
+ const rest=miss.filter(n=>!NOWEB.has(n));
+ if(rest.length)await pipInstall(rest.map(n=>ALIAS[n]||n));
+}
 onmessage=async e=>{const m=e.data;
  if(m.t==='init'){
   try{
@@ -45,13 +77,19 @@ onmessage=async e=>{const m=e.data;
    if(irq)py.setInterruptBuffer(irq);
    py.runPython(SETUP);post('ready');
   }catch(err){post('fail',{s:String(err&&err.message||err)})}
+ }else if(m.t==='pip'){
+  try{await pipInstall(m.names)}catch(err){post('out',{s:String(err&&err.message||err)+'\n',e:1})}
+  post('done');
  }else if(m.t==='run'){
   try{
    if(irq)irq[0]=0;
    const orig=new Map();
    for(const f of m.files){py.FS.writeFile(f.n,f.c);orig.set(f.n,f.c)}
-   try{await py.loadPackagesFromImports(m.code)}catch(x){}
-   py.globals.get('_run')(m.code,m.name);
+   let code=m.code;const pl=[];
+   code=code.replace(/^[ \t]*[!%]?pip3? install (.+)$/gm,(_,a)=>{pl.push(...a.split(/\s+/).filter(x=>x&&!x.startsWith('-')));return 'pass'});
+   if(pl.length)await pipInstall(pl);
+   for(const f of m.files){if(/\.py$/.test(f.n))await autoLibs(f.n===m.name?code:f.c)}
+   py.globals.get('_run')(code,m.name);
    const figs=py.globals.get('_figs')().toJs();figs.forEach(d=>post('img',{d}));
    for(const n of py.FS.readdir('.')){
     if(n==='.'||n==='..'||n==='__pycache__')continue;
