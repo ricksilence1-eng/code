@@ -97,10 +97,30 @@ $('files').onchange=e=>{cur=+e.target.value;list();save()};
 ed.oninput=()=>{files[cur].c=ed.value;paint();save()};
 ed.onscroll=()=>{hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft};
 function ins(t,back){ed.focus();if(!document.execCommand('insertText',false,t)){ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');ed.oninput()}if(back){const p=ed.selectionStart-back;ed.setSelectionRange(p,p)}}
+const PR={'(':')','[':']','{':'}','"':'"',"'":"'",'`':'`'};
+function enter(){const v=ed.value,p=ed.selectionStart,ls=v.lastIndexOf('\n',p-1)+1,line=v.slice(ls,p),ind=line.match(/^\s*/)[0];const more=/[:{(\[]$/.test(line.trimEnd())?'    ':'';const pr=v[p-1],n=v[p];
+ if(pr&&n&&PR[pr]&&'([{'.includes(pr)&&PR[pr]===n)ins('\n'+ind+'    \n'+ind,ind.length+1);else ins('\n'+ind+more)}
 ed.onkeydown=e=>{
  if(e.key==='Tab'){e.preventDefault();ins('    ')}
- else if(e.key==='Enter'){e.preventDefault();const v=ed.value,p=ed.selectionStart,ls=v.lastIndexOf('\n',p-1)+1,line=v.slice(ls,p),ind=line.match(/^\s*/)[0];const t=line.trimEnd();const more=/[:{(\[]$/.test(t)?'    ':'';ins('\n'+ind+more)}
+ else if(e.key==='Enter'){e.preventDefault();enter()}
 };
+ed.addEventListener('beforeinput',e=>{
+ const v=ed.value,s=ed.selectionStart,en=ed.selectionEnd,n=v[s],t=e.inputType;
+ if(t==='insertLineBreak'||t==='insertParagraph'){e.preventDefault();enter();return}
+ if(t==='insertText'&&e.data&&e.data.length===1){
+  const c=e.data,q='"\'`'.includes(c);
+  if(s===en&&')]}"\'`'.includes(c)&&n===c){e.preventDefault();ed.setSelectionRange(s+1,s+1);return}
+  if(PR[c]){
+   if(q&&s===en&&/\w/.test(v[s-1]||''))return;
+   if(s===en&&n&&/[\w"'`]/.test(n))return;
+   e.preventDefault();
+   if(q&&s===en&&v[s-1]===c&&v[s-2]!==c){ins(c+c+c+c,3);return}
+   const sel=v.slice(s,en);ins(c+sel+PR[c]);ed.setSelectionRange(s+1,s+1+sel.length);return}
+ }
+ if(t==='deleteContentBackward'&&s===en&&s>0&&PR[v[s-1]]&&PR[v[s-1]]===n){
+  e.preventDefault();ed.setSelectionRange(s-1,s+1);if(!document.execCommand('delete')){ed.setRangeText('',s-1,s+1,'end');ed.oninput()}}
+});
+
 [['Tab','    '],['( )','()',1],['[ ]','[]',1],['{ }','{}',1],['" "','""',1],["' '","''",1],[':',':'],['=','='],['#','#'],['_','_'],['.','.'],[',',','],['+','+'],['-','-'],['*','*'],['/','/'],['<','<'],['>','>'],['!','!'],['\\','\\']].forEach(([l,t,b])=>{const x=document.createElement('button');x.textContent=l;x.onpointerdown=e=>{e.preventDefault();ins(t,b)};$('sym').appendChild(x)});
 $('add').onclick=()=>{const r=$('newrow');r.style.display=r.style.display==='flex'?'none':'flex';$('nn').focus()};
 $('mk').onclick=()=>{let n=$('nn').value.trim();if(!n)return;if(!n.includes('.'))n+='.py';files.push({n,c:T[ext(n)]||''});cur=files.length-1;$('nn').value='';$('newrow').style.display='none';list();save()};
