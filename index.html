@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<title>ادیتور کد موبایل</title>
+<meta name="claude:search" content="A dark-themed mobile code editor with syntax highlighting for about 18 languages, multiple files, a symbol toolbar, and a built-in console that runs Python and JavaScript in the browser. Also previews HTML. Similar to a pocket IDE or Pydroid-style app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#1e1f26"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#1e1f26;--bg2:#15161b;--fg:#d7dae0;--ac:#4f9cf9;--br:#2d2f3a;--ok:#3ecf8e;--er:#ff6b6b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg2);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#top{display:flex;gap:6px;padding:6px;background:var(--bg);border-bottom:1px solid var(--br);align-items:center}
+button,select,input{font:inherit;color:var(--fg);background:var(--br);border:0;border-radius:8px;padding:8px 10px}
+select{flex:1;min-width:0}
+#run{background:var(--ok);color:#06210f;font-weight:700}
+#newrow{display:none;gap:6px;padding:6px;background:var(--bg);border-bottom:1px solid var(--br)}
+#newrow input{flex:1;min-width:0;direction:ltr}
+#edw{position:relative;flex:1;min-height:80px;background:var(--bg2)}
+#hl,#ed{position:absolute;inset:0;margin:0;padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:4;border:0;border-radius:0;direction:ltr;text-align:left;letter-spacing:0}
+#hl{overflow:hidden;pointer-events:none;padding-bottom:40px}
+#ed{overflow:auto;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;-webkit-text-fill-color:transparent;padding-bottom:40px}
+#ed::selection{background:#4f9cf966;-webkit-text-fill-color:transparent}
+#sym{display:flex;gap:4px;padding:5px;overflow-x:auto;background:var(--bg);border-top:1px solid var(--br)}
+#sym button{padding:7px 12px;min-width:38px;font-family:ui-monospace,monospace;flex:none}
+#conh{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:var(--bg);border-top:1px solid var(--br);font-size:13px;color:#9aa0ae}
+#conh button{padding:4px 10px;margin-inline-start:4px}
+#con{height:38%;background:#0f1014;overflow:auto;padding:8px;direction:ltr;text-align:left}
+#con.big{height:70%}
+#log{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
+#log .e{color:var(--er)}#log .i{color:var(--ac)}
+#inl{display:none;width:100%;margin-top:4px;background:#1b1d25;font-family:ui-monospace,monospace;direction:ltr}
+#con iframe{width:100%;height:100%;border:0;background:#fff;border-radius:6px}
+.token.comment,.token.prolog,.token.doctype{color:#6b7385;font-style:italic}
+.token.keyword,.token.tag,.token.atrule{color:#c792ea}
+.token.string,.token.attr-value,.token.char{color:#a5e075}
+.token.number,.token.boolean,.token.constant{color:#f5a76b}
+.token.function,.token.class-name,.token.builtin{color:#6cb6ff}
+.token.operator,.token.punctuation{color:#9fb0c9}
+.token.property,.token.attr-name,.token.variable{color:#ff8fa3}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top">
+  <select id="files"></select>
+  <button id="add" title="فایل جدید">＋</button>
+  <button id="del" title="حذف">🗑</button>
+  <button id="run">▶ اجرا</button>
+ </div>
+ <div id="newrow"><input id="nn" placeholder="main.py / app.js / test.cpp" autocapitalize="off" autocomplete="off"><button id="mk">ساخت</button></div>
+ <div id="edw"><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
+ <div id="sym"></div>
+ <div id="conh"><span>کنسول</span><span><button id="clr">پاک</button><button id="big">⤢</button></span></div>
+ <div id="con"><pre id="log"></pre><input id="inl" autocapitalize="off" autocomplete="off"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-go.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-rust.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup-templating.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-php.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ruby.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-kotlin.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-swift.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script>
+window.pyReady=(async()=>{const B='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+await new Promise((r,j)=>{const t=document.createElement('script');t.src=B+'pyodide.js';t.onload=r;t.onerror=()=>j('x');document.head.appendChild(t)});
+const p=await loadPyodide({indexURL:B});
+p.setStdout({batched:t=>w(t+'\n')});p.setStderr({batched:t=>w(t+'\n','e')});
+p.setStdin({stdin:()=>{const v=prompt('ورودی (input):');w((v??'')+'\n','i');return v}});
+return p})();
+</script>
+<script>
+const L={py:'python',js:'javascript',ts:'typescript',c:'c',cpp:'cpp',java:'java',cs:'csharp',go:'go',rs:'rust',php:'php',rb:'ruby',kt:'kotlin',swift:'swift',sql:'sql',sh:'bash',html:'markup',css:'css',lua:'lua'};
+const T={py:'name = input("اسمت چیه؟ ")\nprint("سلام", name)\nfor i in range(3):\n    print(i)\n',js:'console.log("Hello JS");\n',html:'<h1>سلام!</h1>\n<script>document.body.style.color="blue"<\/script>\n',c:'#include <stdio.h>\nint main(){\n    printf("Hello");\n    return 0;\n}\n'};
+const $=id=>document.getElementById(id);
+const ed=$('ed'),hl=$('hl'),log=$('log'),inl=$('inl'),con=$('con');
+let files=[{n:'main.py',c:T.py}],cur=0,delArm=false;
+try{const s=JSON.parse(localStorage.getItem('ce_files')||'null');if(s&&s.length){files=s;cur=Math.min(+localStorage.getItem('ce_cur')||0,s.length-1)}}catch(e){}
+function save(){try{localStorage.setItem('ce_files',JSON.stringify(files));localStorage.setItem('ce_cur',cur)}catch(e){}}
+function ext(n){return(n.split('.').pop()||'').toLowerCase()}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function paint(){const g=Prism.languages[L[ext(files[cur].n)]];const c=ed.value;hl.innerHTML=(g?Prism.highlight(c,g,L[ext(files[cur].n)]):esc(c))+'\n';hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft}
+function list(){$('files').innerHTML=files.map((f,i)=>'<option value="'+i+'"'+(i==cur?' selected':'')+'>'+esc(f.n)+'</option>').join('');ed.value=files[cur].c;paint()}
+$('files').onchange=e=>{cur=+e.target.value;list();save()};
+ed.oninput=()=>{files[cur].c=ed.value;paint();save()};
+ed.onscroll=()=>{hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft};
+function ins(t,back){ed.focus();if(!document.execCommand('insertText',false,t)){ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');ed.oninput()}if(back){const p=ed.selectionStart-back;ed.setSelectionRange(p,p)}}
+ed.onkeydown=e=>{
+ if(e.key==='Tab'){e.preventDefault();ins('    ')}
+ else if(e.key==='Enter'){e.preventDefault();const v=ed.value,p=ed.selectionStart,ls=v.lastIndexOf('\n',p-1)+1,line=v.slice(ls,p),ind=line.match(/^\s*/)[0];const t=line.trimEnd();const more=/[:{(\[]$/.test(t)?'    ':'';ins('\n'+ind+more)}
+};
+[['Tab','    '],['( )','()',1],['[ ]','[]',1],['{ }','{}',1],['" "','""',1],["' '","''",1],[':',':'],['=','='],['#','#'],['_','_'],['.','.'],[',',','],['+','+'],['-','-'],['*','*'],['/','/'],['<','<'],['>','>'],['!','!'],['\\','\\']].forEach(([l,t,b])=>{const x=document.createElement('button');x.textContent=l;x.onpointerdown=e=>{e.preventDefault();ins(t,b)};$('sym').appendChild(x)});
+$('add').onclick=()=>{const r=$('newrow');r.style.display=r.style.display==='flex'?'none':'flex';$('nn').focus()};
+$('mk').onclick=()=>{let n=$('nn').value.trim();if(!n)return;if(!n.includes('.'))n+='.py';files.push({n,c:T[ext(n)]||''});cur=files.length-1;$('nn').value='';$('newrow').style.display='none';list();save()};
+$('del').onclick=()=>{const b=$('del');if(!delArm){delArm=true;b.textContent='مطمئنی؟';setTimeout(()=>{delArm=false;b.textContent='🗑'},2500);return}delArm=false;b.textContent='🗑';files.splice(cur,1);if(!files.length)files.push({n:'main.py',c:T.py});cur=Math.max(0,cur-1);list();save()};
+$('clr').onclick=()=>{con.querySelector('iframe')?.remove();log.innerHTML='';log.style.display='block'};
+$('big').onclick=()=>con.classList.toggle('big');
+function w(t,c){const s=document.createElement('span');if(c)s.className=c;s.textContent=t;log.appendChild(s);con.scrollTop=con.scrollHeight}
+function ask(p){return new Promise(r=>{if(p)w(p);inl.style.display='block';inl.value='';inl.focus();con.scrollTop=con.scrollHeight;inl.onkeydown=e=>{if(e.key==='Enter'){const v=inl.value;inl.style.display='none';w(v+'\n','i');r(v)}}})}
+const fmt=x=>typeof x==='object'&&x!==null?(()=>{try{return JSON.stringify(x,null,1)}catch(e){return String(x)}})():String(x);
+async function run(){
+ const f=files[cur],x=ext(f.n),code=ed.value;$('clr').onclick();w('▶ '+f.n+'\n','i');
+ if(x==='py'){
+  try{w('⏳ در حال آماده‌سازی پایتون (بار اول چند ثانیه طول می‌کشه)...\n','i');const py=await pyReady;
+   await py.loadPackagesFromImports(code);await py.runPythonAsync(code);w('\n✔ تمام شد\n','i')}
+  catch(e){w('\n'+(e&&e.message?e.message:'پایتون لود نشد؛ اینترنت رو برای بار اول چک کن')+'\n','e')}
+ }else if(x==='js'){
+  const AF=Object.getPrototypeOf(async function(){}).constructor;const p=(c)=>(...a)=>w(a.map(fmt).join(' ')+'\n',c);
+  try{await new AF('console','prompt',code)({log:p(),info:p(),warn:p('e'),error:p('e')},q=>ask(q));w('\n✔ تمام شد\n','i')}catch(e){w('\n'+e+'\n','e')}
+ }else if(x==='html'){
+  log.style.display='none';const i=document.createElement('iframe');i.sandbox='allow-scripts';i.srcdoc=code;con.insertBefore(i,log);con.classList.add('big')
+ }else{w('اجرای '+(L[x]||x)+' نیاز به کامپایلر/سرور داره و داخل مرورگر گوشی ممکن نیست؛ فعلاً فقط نوشتن و رنگی‌سازی کد فعاله. پایتون و جاوااسکریپت و HTML اجرا می‌شن.\n','e')}
+}
+$('run').onclick=run;
+list();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
