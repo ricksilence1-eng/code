@@ -18,8 +18,12 @@ select{flex:1;min-width:0}
 #newrow{display:none;gap:6px;padding:6px;background:var(--bg);border-bottom:1px solid var(--br)}
 #newrow input{flex:1;min-width:0;direction:ltr}
 #edw{position:relative;flex:1;min-height:80px;background:var(--bg2)}
-#hl,#ed{position:absolute;inset:0;margin:0;padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:4;border:0;border-radius:0;direction:ltr;text-align:left;letter-spacing:0}
-#hl{overflow:hidden;pointer-events:none;padding-bottom:40px}
+#hl,#ed{position:absolute;inset:0;margin:0;padding:10px 10px 40px 52px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:4;border:0;border-radius:0;direction:ltr;text-align:left;letter-spacing:0}
+#hl{overflow:hidden;pointer-events:none}
+#ln{position:absolute;top:0;left:0;bottom:0;width:44px;margin:0;padding:10px 6px 40px 0;overflow:hidden;text-align:right;color:#5b6272;background:var(--bg);border-right:1px solid var(--br);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;z-index:2;white-space:pre}
+#tools{display:flex;gap:4px;padding:4px 6px;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--br)}#tools button,#findrow button{padding:5px 10px;font-size:13px;flex:none}
+#findrow{display:none;gap:4px;padding:4px 6px;background:var(--bg);border-bottom:1px solid var(--br)}#findrow input{flex:1;min-width:0;padding:5px 8px;font-size:14px}
+#log img{max-width:100%;background:#fff;border-radius:6px;margin:4px 0;display:block}
 #ed{overflow:auto;background:transparent;color:transparent;caret-color:#fff;resize:none;outline:0;-webkit-text-fill-color:transparent;padding-bottom:40px}
 #ed::selection{background:#4f9cf966;-webkit-text-fill-color:transparent}
 #sym{display:flex;gap:4px;padding:5px;overflow-x:auto;background:var(--bg);border-top:1px solid var(--br)}
@@ -49,10 +53,12 @@ select{flex:1;min-width:0}
   <button id="del" title="Delete">🗑</button>
   <button id="run">▶ Run</button>
  </div>
+ <div id="tools"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="fnd">🔍 Find</button><button id="imp">⬆ Import</button><button id="exp">⬇ Export</button><input id="fileinp" type="file" multiple hidden></div>
+ <div id="findrow"><input id="fq" placeholder="Find" autocapitalize="off"><input id="fr" placeholder="Replace" autocapitalize="off"><button id="fnx">Next</button><button id="frp">Replace</button><button id="fal">All</button></div>
  <div id="newrow"><input id="nn" placeholder="main.py / app.js / test.cpp" autocapitalize="off" autocomplete="off"><button id="mk">Create</button></div>
- <div id="edw"><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
+ <div id="edw"><pre id="ln" aria-hidden="true"></pre><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
  <div id="sym"></div>
- <div id="conh"><span>Console</span><span><button id="clr">Clear</button><button id="big">⤢</button></span></div>
+ <div id="conh"><span>Console</span><span><button id="stop" style="display:none;background:#c0392b">■ Stop</button><button id="clr">Clear</button><button id="big">⤢</button></span></div>
  <div id="con"><pre id="log"></pre><input id="inl" autocapitalize="off" autocomplete="off"></div>
 </div>
 
@@ -73,22 +79,12 @@ select{flex:1;min-width:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
-<script>
-window.pyReady=(async()=>{const B='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-await new Promise((r,j)=>{const t=document.createElement('script');t.src=B+'pyodide.js';t.onload=r;t.onerror=()=>j('x');document.head.appendChild(t)});
-const p=await loadPyodide({indexURL:B});
-const d1=new TextDecoder(),d2=new TextDecoder();
-p.setStdout({write:b=>{w(d1.decode(b,{stream:true}));return b.length}});
-p.setStderr({write:b=>{w(d2.decode(b,{stream:true}),'e');return b.length}});
-window.pyInput=q=>{w(q);const v=prompt(q||'Input:')??'';w(v+'\n','i');return v};
-p.runPython("import sys,builtins,js\ntry:\n    sys.stdout.reconfigure(write_through=True)\n    sys.stderr.reconfigure(write_through=True)\nexcept Exception: pass\ndef _i(p=''):\n    return js.pyInput(str(p))\nbuiltins.input=_i");
-return p})();
-</script>
+
 <script>
 const L={py:'python',js:'javascript',ts:'typescript',c:'c',cpp:'cpp',java:'java',cs:'csharp',go:'go',rs:'rust',php:'php',rb:'ruby',kt:'kotlin',swift:'swift',sql:'sql',sh:'bash',html:'markup',css:'css',lua:'lua'};
 const T={py:'name = input("Your name? ")\nprint("Hello", name)\nfor i in range(3):\n    print(i)\n',js:'console.log("Hello JS");\n',html:'<h1>Hello!</h1>\n<script>document.body.style.color="blue"<\/script>\n',c:'#include <stdio.h>\nint main(){\n    printf("Hello");\n    return 0;\n}\n'};
 const $=id=>document.getElementById(id);
-const ed=$('ed'),hl=$('hl'),log=$('log'),inl=$('inl'),con=$('con');
+const ed=$('ed'),hl=$('hl'),ln=$('ln'),log=$('log'),inl=$('inl'),con=$('con');
 let files=[{n:'main.py',c:T.py}],cur=0,delArm=false;
 try{const s=JSON.parse(localStorage.getItem('ce_files')||'null');if(s&&s.length){files=s;cur=Math.min(+localStorage.getItem('ce_cur')||0,s.length-1)}}catch(e){}
 function save(){try{localStorage.setItem('ce_files',JSON.stringify(files));localStorage.setItem('ce_cur',cur)}catch(e){}}
@@ -98,7 +94,7 @@ function paint(){const g=Prism.languages[L[ext(files[cur].n)]];const c=ed.value;
 function list(){$('files').innerHTML=files.map((f,i)=>'<option value="'+i+'"'+(i==cur?' selected':'')+'>'+esc(f.n)+'</option>').join('');ed.value=files[cur].c;paint()}
 $('files').onchange=e=>{cur=+e.target.value;list();save()};
 ed.oninput=()=>{files[cur].c=ed.value;paint();save()};
-ed.onscroll=()=>{hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft};
+ed.onscroll=()=>{ln.scrollTop=ed.scrollTop;hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft};
 function ins(t,back){ed.focus();if(!document.execCommand('insertText',false,t)){ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');ed.oninput()}if(back){const p=ed.selectionStart-back;ed.setSelectionRange(p,p)}}
 const PR={'(':')','[':']','{':'}','"':'"',"'":"'",'`':'`'};
 function enter(){const v=ed.value,p=ed.selectionStart,ls=v.lastIndexOf('\n',p-1)+1,line=v.slice(ls,p),ind=line.match(/^\s*/)[0];const more=/[:{(\[]$/.test(line.trimEnd())?'    ':'';const pr=v[p-1],n=v[p];
@@ -126,7 +122,7 @@ ed.addEventListener('beforeinput',e=>{
 
 [['Tab','    '],['( )','()',1],['[ ]','[]',1],['{ }','{}',1],['" "','""',1],["' '","''",1],[':',':'],['=','='],['#','#'],['_','_'],['.','.'],[',',','],['+','+'],['-','-'],['*','*'],['/','/'],['<','<'],['>','>'],['!','!'],['\\','\\']].forEach(([l,t,b])=>{const x=document.createElement('button');x.textContent=l;x.onpointerdown=e=>{e.preventDefault();ins(t,b)};$('sym').appendChild(x)});
 $('add').onclick=()=>{const r=$('newrow');r.style.display=r.style.display==='flex'?'none':'flex';$('nn').focus()};
-$('mk').onclick=()=>{let n=$('nn').value.trim();if(!n)return;if(!n.includes('.'))n+='.py';files.push({n,c:T[ext(n)]||''});cur=files.length-1;$('nn').value='';$('newrow').style.display='none';list();save()};
+$('mk').onclick=()=>{let n=$('nn').value.trim();if(!n)return;n=n.replace(/[\/\\]/g,'_');if(!n.includes('.'))n+='.py';files.push({n,c:T[ext(n)]||''});cur=files.length-1;$('nn').value='';$('newrow').style.display='none';list();save()};
 $('del').onclick=()=>{const b=$('del');if(!delArm){delArm=true;b.textContent='Sure?';setTimeout(()=>{delArm=false;b.textContent='🗑'},2500);return}delArm=false;b.textContent='🗑';files.splice(cur,1);if(!files.length)files.push({n:'main.py',c:T.py});cur=Math.max(0,cur-1);list();save()};
 $('clr').onclick=()=>{con.querySelector('iframe')?.remove();log.innerHTML='';log.style.display='block'};
 $('big').onclick=()=>con.classList.toggle('big');
@@ -137,10 +133,7 @@ function done(){nl();w('✔ Done\n','i')}
 const fmt=x=>typeof x==='object'&&x!==null?(()=>{try{return JSON.stringify(x,null,1)}catch(e){return String(x)}})():String(x);
 async function run(){
  const f=files[cur],x=ext(f.n),code=ed.value;$('clr').onclick();
- if(x==='py'){
-  try{const py=await pyReady;
-   await py.loadPackagesFromImports(code);await py.runPythonAsync(code);done()}
-  catch(e){nl();w((e&&e.message?e.message:'Python failed to load; check your internet connection for the first run')+'\n','e')}
+ if(x==='py'){await runPy(f,code)
  }else if(x==='js'){
   const AF=Object.getPrototypeOf(async function(){}).constructor;const p=(c)=>(...a)=>w(a.map(fmt).join(' ')+'\n',c);
   try{await new AF('console','prompt',code)({log:p(),info:p(),warn:p('e'),error:p('e')},q=>ask(q));done()}catch(e){nl();w(e+'\n','e')}
@@ -149,8 +142,43 @@ async function run(){
  }else{w('Running '+(L[x]||x)+' needs a compiler/server and is not possible in the browser; only editing and highlighting work for it. Python, JavaScript and HTML can be run.\n','e')}
 }
 $('run').onclick=run;
+
+let W=null,ready,readyRes,running=false,ctrl=null,bytes=null,irq=null,stopT=null;
+function setRun(v){running=v;$('run').disabled=v;$('run').style.opacity=v?.5:1;$('stop').style.display=v?'inline-block':'none'}
+function startWorker(){
+ ready=new Promise(r=>readyRes=r);W=new Worker('worker.js');const me=W;
+ let sab=null,ib=null;if(typeof SharedArrayBuffer!=='undefined'&&self.crossOriginIsolated){sab=new SharedArrayBuffer(8+65536);ib=new SharedArrayBuffer(1);ctrl=new Int32Array(sab);bytes=new Uint8Array(sab,8);irq=new Uint8Array(ib)}else{ctrl=bytes=irq=null}
+ W.onmessage=async e=>{if(me!==W)return;const m=e.data;
+  if(m.t==='ready')readyRes();
+  else if(m.t==='fail'){w('Python failed to load: '+m.s+'\nCheck your internet connection for the first run.\n','e');W=null;setRun(false)}
+  else if(m.t==='out')w(m.s,m.e?'e':'');
+  else if(m.t==='img'){const i=document.createElement('img');i.src='data:image/png;base64,'+m.d;log.appendChild(i);con.scrollTop=con.scrollHeight}
+  else if(m.t==='file'){const k=files.findIndex(f=>f.n===m.n);if(k>=0)files[k].c=m.c;else files.push({n:m.n,c:m.c});if(k===cur)ed.value=m.c;list();save()}
+  else if(m.t==='input'){const v=await ask(m.p);if(!ctrl)return;const enc=new TextEncoder().encode(v).slice(0,65000);bytes.set(enc);ctrl[1]=enc.length;Atomics.store(ctrl,0,1);Atomics.notify(ctrl,0)}
+  else if(m.t==='done'){setRun(false);clearTimeout(stopT);done()}};
+ W.onerror=ev=>{w('Worker error: '+(ev.message||'')+'\n','e')};
+ W.postMessage({t:'init',sab,irq:ib});
+}
+async function runPy(f,code){
+ if(!W)startWorker();setRun(true);await ready;if(!W)return;
+ W.postMessage({t:'run',code,name:f.n,files:files.map(x=>({n:x.n,c:x===f?code:x.c}))});
+}
+$('stop').onclick=()=>{
+ if(irq){irq[0]=2;if(ctrl){ctrl[1]=0;Atomics.store(ctrl,0,1);Atomics.notify(ctrl,0)}inl.style.display='none'}
+ clearTimeout(stopT);stopT=setTimeout(()=>{if(!running)return;W&&W.terminate();W=null;setRun(false);nl();w('Stopped\n','e');startWorker()},irq?1500:0)};
+const tb=(id,fn)=>{$(id).onpointerdown=e=>{e.preventDefault();fn()}};
+tb('undo',()=>{ed.focus();document.execCommand('undo')});tb('redo',()=>{ed.focus();document.execCommand('redo')});
+$('fnd').onclick=()=>{const r=$('findrow');r.style.display=r.style.display==='flex'?'none':'flex'};
+function fnext(){const q=$('fq').value;if(!q)return false;const v=ed.value;let i=v.indexOf(q,ed.selectionEnd);if(i<0)i=v.indexOf(q);if(i<0)return false;ed.focus();ed.setSelectionRange(i,i+q.length);return true}
+$('fnx').onclick=fnext;
+$('frp').onclick=()=>{const q=$('fq').value;if(ed.value.slice(ed.selectionStart,ed.selectionEnd)===q){ed.focus();document.execCommand('insertText',false,$('fr').value)}fnext()};
+$('fal').onclick=()=>{const q=$('fq').value;if(!q)return;ed.focus();ed.select();document.execCommand('insertText',false,ed.value.split(q).join($('fr').value))};
+$('imp').onclick=()=>$('fileinp').click();
+$('fileinp').onchange=async e=>{for(const f of e.target.files){files.push({n:f.name,c:await f.text()});cur=files.length-1}e.target.value='';list();save()};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ed.value],{type:'text/plain'}));a.download=files[cur].n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+startWorker();
 list();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem('coi')){sessionStorage.setItem('coi','1');location.reload()}}).catch(()=>{});
 </script>
 </body>
 </html>
